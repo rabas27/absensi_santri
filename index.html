@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Absensi Santri</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --border: #e5e7eb;
+      --s: #fef3c7; --s-text: #92400e;
+      --i: #dbeafe; --i-text: #1e40af;
+      --a: #fee2e2; --a-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+    }
+    .container { max-width: 820px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.04);
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    h2 { font-size: 1.05rem; margin: 0 0 12px; }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: .82rem; font-weight: 600; margin-bottom: 5px; }
+    input, select, button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #d1d5db;
+      font-size: .95rem;
+    }
+    input[readonly] { background: #f9fafb; color: #374151; }
+    .field { margin-bottom: 12px; position: relative; }
+
+    /* Searchable dropdown */
+    .dropdown-list {
+      position: absolute;
+      top: 100%; left: 0; right: 0;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 30;
+      box-shadow: 0 10px 25px rgba(0,0,0,.12);
+      display: none;
+    }
+    .dropdown-item {
+      padding: 10px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dropdown-item:hover { background: #f0fdfa; }
+
+    /* Mode & Sesi */
+    .mode-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .mode-btn {
+      flex: 1;
+      background: #f3f4f6;
+      color: var(--text);
+      border: 1px solid #d1d5db;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .sesi-box {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .sesi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .sesi-chip {
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sesi-chip.active {
+      background: #0f766e;
+      color: #fff;
+      border-color: #0f766e;
+    }
+
+    /* Status SIA */
+    .status-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .status-btn { font-weight: 700; cursor: pointer; border: 2px solid transparent; }
+    .status-btn[data-s="S"] { background: var(--s); color: var(--s-text); }
+    .status-btn[data-s="I"] { background: var(--i); color: var(--i-text); }
+    .status-btn[data-s="A"] { background: var(--a); color: var(--a-text); }
+    .status-btn.active { border-color: #111827; transform: translateY(-1px); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+
+    /* Kelas buttons */
+    .kelas-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .kelas-btn {
+      width: auto;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      color: var(--text);
+      font-weight: 600;
+      font-size: .85rem;
+      cursor: pointer;
+    }
+    .kelas-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; font-weight: 700; }
+    .num { text-align: center; width: 52px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: .78rem;
+      font-weight: 700;
+    }
+    .badge-S { background: var(--s); color: var(--s-text); }
+    .badge-I { background: var(--i); color: var(--i-text); }
+    .badge-A { background: var(--a); color: var(--a-text); }
+
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: .88rem;
+    }
+    .actions { display: flex; gap: 6px; }
+    .btn-sm { width: auto; padding: 5px 10px; font-size: .8rem; cursor: pointer; }
+    .btn-danger { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff;
+      padding: 10px 16px; border-radius: 10px;
+      font-size: .88rem; z-index: 99; display: none;
+    }
+
+    /* Modal Edit */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 60;
+    }
+    .modal {
+      background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 440px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Absensi Ketidakhadiran Santri</h1>
+      <div class="muted">Input hanya untuk santri Sakit (S), Izin (I), atau Alpa (A) • Database Google Sheets</div>
+    </div>
+
+    <!-- FORM INPUT -->
+    <div class="card">
+      <h2>Form Input</h2>
+      <div class="field">
+        <label for="tanggal">Tanggal</label>
+        <input type="date" id="tanggal" />
+      </div>
+
+      <div class="field">
+        <label for="namaSearch">Nama Santri (ketik beberapa huruf)</label>
+        <input type="text" id="namaSearch" placeholder="Cari nama atau NIS..." autocomplete="off" />
+        <div id="dropdownList" class="dropdown-list"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="jenjang">Jenjang (otomatis)</label>
+          <input type="text" id="jenjang" readonly />
+        </div>
+        <div class="field">
+          <label for="kelas">Kelas (otomatis)</label>
+          <input type="text" id="kelas" readonly />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Mode Absensi</label>
+        <div class="mode-row">
+          <button type="button" class="mode-btn active" id="modeHarian" onclick="setMode('Harian')">Harian</button>
+          <button type="button" class="mode-btn" id="modeSesi" onclick="setMode('Sesi')">Per Sesi</button>
+        </div>
+        <div id="sesiBox" class="sesi-box" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="muted" id="sesiInfo">Pilih sesi:</span>
+            <button type="button" class="btn-sm" onclick="toggleAllSesi()">Pilih Semua Sesi</button>
+          </div>
+          <div id="sesiGrid" class="sesi-grid"></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Status Ketidakhadiran</label>
+        <div class="status-row">
+          <button type="button" class="status-btn" data-s="S" onclick="setStatus('S')">S - Sakit</button>
+          <button type="button" class="status-btn" data-s="I" onclick="setStatus('I')">I - Izin</button>
+          <button type="button" class="status-btn" data-s="A" onclick="setStatus('A')">A - Alpa</button>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary" id="btnSimpan" onclick="submitAbsensi()">Simpan Absensi</button>
+    </div>
+
+    <!-- RIWAYAT TANGGAL TERPILIH -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0;">Riwayat Input Tanggal Ini</h2>
+        <button type="button" class="btn-sm" onclick="loadLogsByDate()">Refresh</button>
+      </div>
+      <div id="logList" class="muted">Memuat riwayat...</div>
+    </div>
+
+    <!-- REKAP KELAS -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <h2 style="margin:0;">Rekap Bulanan per Kelas</h2>
+        <input type="month" id="bulanRekap" style="width:auto;" onchange="loadRekap()" />
+      </div>
+
+      <div id="kelasBar" class="kelas-bar"></div>
+
+      <div class="mode-row">
+        <button type="button" class="mode-btn active" id="tabHarian" onclick="setRekapTab('Harian')">Rekap Harian</button>
+        <button type="button" class="mode-btn" id="tabSesi" onclick="setRekapTab('Sesi')">Rekap Sesi (Konversi)</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama Santri</th>
+              <th>Jenjang</th>
+              <th class="num">S</th>
+              <th class="num">I</th>
+              <th class="num">A</th>
+              <th class="num">Total</th>
+            </tr>
+          </thead>
+          <tbody id="rekapBody">
+            <tr><td colspan="6" class="muted">Pilih tombol kelas di atas.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Edit Data Absensi</h2>
+      <div id="editInfo" class="muted" style="margin-bottom:10px;"></div>
+      <input type="hidden" id="editId" />
+      <input type="hidden" id="editMaxSesi" />
+
+      <div class="field">
+        <label>Status</label>
+        <select id="editStatus">
+          <option value="S">S - Sakit</option>
+          <option value="I">I - Izin</option>
+          <option value="A">A - Alpa</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Mode</label>
+        <select id="editTipe" onchange="renderEditSesi()">
+          <option value="Harian">Harian (Full)</option>
+          <option value="Sesi">Per Sesi</option>
+        </select>
+      </div>
+
+      <div id="editSesiWrap" class="field" style="display:none;">
+        <label>Sesi</label>
+        <div id="editSesiGrid" class="sesi-grid"></div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-primary" onclick="saveEdit()">Simpan Perubahan</button>
+        <button type="button" onclick="closeEditModal()">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbz6HtTs4gTnsIXW5fJOg5M06GRGJ8tLpfRru4MzNK2uBZO-rlm2NiAl7zACz3kTU75u/exec';
+
+    let santriList = [];
+    let kelasList = [];
+    let settingSesi = {
+      Dini: { maxSesi: 4, defaultTipe: 'Harian' },
+      Dasar: { maxSesi: 5, defaultTipe: 'Harian' },
+      Menengah: { maxSesi: 8, defaultTipe: 'Sesi' },
+      Lanjutan: { maxSesi: 8, defaultTipe: 'Sesi' }
+    };
+
+    let selectedSantri = null;
+    let currentMode = 'Harian';
+    let selectedSesi = new Set();
+    let currentStatus = '';
+    let activeKelas = '';
+    let rekapTab = 'Harian';
+    let rekapData = [];
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.style.display = 'none', 2800);
+    }
+
+    function todayISO() {
+      const d = new Date();
+      return d.toISOString().slice(0, 10);
+    }
+
+    function currentMonthISO() {
+      return todayISO().slice(0, 7);
+    }
+
+    async function initApp() {
+      document.getElementById('tanggal').value = todayISO();
+      document.getElementById('bulanRekap').value = currentMonthISO();
+      document.getElementById('tanggal').addEventListener('change', loadLogsByDate);
+
+      setupSearchableDropdown();
+
+      try {
+        const res = await fetch(`${API_URL}?action=init`);
+        const json = await res.json();
+        if (json.status === 'ok') {
+          santriList = json.santri || [];
+          kelasList = json.kelasList || [];
+          if (json.settingSesi) settingSesi = json.settingSesi;
+          renderKelasBar();
+        }
+      } catch (e) {
+        showToast('Gagal memuat data awal. Cek akses Web App.');
+      }
+
+      loadLogsByDate();
+    }
+
+    function setupSearchableDropdown() {
+      const input = document.getElementById('namaSearch');
+      const list = document.getElementById('dropdownList');
+
+      input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        selectedSantri = null;
+        document.getElementById('jenjang').value = '';
+        document.getElementById('kelas').value = '';
+
+        if (!q) { list.style.display = 'none'; return; }
+
+        const matches = santriList
+          .filter(s => s.nama.toLowerCase().includes(q) || s.nis.toLowerCase().includes(q))
+          .slice(0, 20);
+
+        if (!matches.length) {
+          list.innerHTML = '<div class="dropdown-item"><span class="muted">Tidak ditemukan</span></div>';
+          list.style.display = 'block';
+          return;
+        }
+
+        list.innerHTML = matches.map(s => `
+          <div class="dropdown-item" onclick='selectSantri(${JSON.stringify(s)})'>
+            <span><strong>${s.nama}</strong> <span class="muted">(${s.nis})</span></span>
+            <span class="muted">${s.jenjang} - ${s.kelas}</span>
+          </div>
+        `).join('');
+        list.style.display = 'block';
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.field')) list.style.display = 'none';
+      });
+    }
+
+    function selectSantri(s) {
+      selectedSantri = s;
+      document.getElementById('namaSearch').value = s.nama;
+      document.getElementById('jenjang').value = s.jenjang;
+      document.getElementById('kelas').value = s.kelas;
+      document.getElementById('dropdownList').style.display = 'none';
+
+      const cfg = settingSesi[s.jenjang] || { maxSesi: 8, defaultTipe: 'Harian' };
+      renderSesiGrid(cfg.maxSesi);
+      setMode(cfg.defaultTipe);
+    }
+
+    function renderSesiGrid(maxSesi) {
+      selectedSesi.clear();
+      document.getElementById('sesiInfo').textContent = `Pilih sesi (maks ${maxSesi} sesi):`;
+      const grid = document.getElementById('sesiGrid');
+      let html = '';
+      for (let i = 1; i <= maxSesi; i++) {
+        html += `<button type="button" class="sesi-chip" data-sesi="${i}" onclick="toggleSesi(${i})">Sesi ${i}</button>`;
+      }
+      grid.innerHTML = html;
+    }
+
+    function toggleSesi(n) {
+      if (selectedSesi.has(n)) selectedSesi.delete(n);
+      else selectedSesi.add(n);
+      document.querySelectorAll('#sesiGrid .sesi-chip').forEach(btn => {
+        const val = Number(btn.dataset.sesi);
+        btn.classList.toggle('active', selectedSesi.has(val));
+      });
+    }
+
+    function toggleAllSesi() {
+      const chips = document.querySelectorAll('#sesiGrid .sesi-chip');
+      const allSelected = chips.length > 0 && selectedSesi.size === chips.length;
+      selectedSesi.clear();
+      chips.forEach(btn => {
+        const val = Number(btn.dataset.sesi);
+        if (!allSelected) selectedSesi.add(val);
+        btn.classList.toggle('active', !allSelected);
+      });
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('modeHarian').classList.toggle('active', mode === 'Harian');
+      document.getElementById('modeSesi').classList.toggle('active', mode === 'Sesi');
+      document.getElementById('sesiBox').style.display = mode === 'Sesi' ? 'block' : 'none';
+      if (mode === 'Sesi' && document.getElementById('sesiGrid').innerHTML === '') {
+        renderSesiGrid(8);
+      }
+    }
+
+    function setStatus(st) {
+      currentStatus = st;
+      document.querySelectorAll('.status-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.s === st);
+      });
+    }
+
+    async function submitAbsensi() {
+      const tanggal = document.getElementById('tanggal').value;
+      if (!selectedSantri) return showToast('Pilih nama santri dulu.');
+      if (!currentStatus) return showToast('Pilih status S, I, atau A.');
+
+      const payload = {
+        action: 'save',
+        data: {
+          tanggal,
+          nis: selectedSantri.nis,
+          nama: selectedSantri.nama,
+          jenjang: selectedSantri.jenjang,
+          kelas: selectedSantri.kelas,
+          tipe: currentMode,
+          sesiList: Array.from(selectedSesi),
+          status: currentStatus
+        }
+      };
+
+      const btn = document.getElementById('btnSimpan');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        showToast(json.message || 'Tersimpan');
+
+        selectedSantri = null;
+        document.getElementById('namaSearch').value = '';
+        document.getElementById('jenjang').value = '';
+        document.getElementById('kelas').value = '';
+        selectedSesi.clear();
+        setStatus('');
+
+        await loadLogsByDate();
+        if (activeKelas) await loadRekap();
+      } catch (e) {
+        showToast('Gagal menyimpan data.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Absensi';
+      }
+    }
+
+    async function loadLogsByDate() {
+      const tanggal = document.getElementById('tanggal').value;
+      const box = document.getElementById('logList');
+      box.innerHTML = '<span class="muted">Memuat...</span>';
+
+      try {
+        const res = await fetch(`${API_URL}?action=logs&tanggal=${encodeURIComponent(tanggal)}`);
+        const json = await res.json();
+        const logs = json.logs || [];
+
+        if (!logs.length) {
+          box.innerHTML = '<span class="muted">Belum ada catatan ketidakhadiran pada tanggal ini.</span>';
+          return;
+        }
+
+        box.innerHTML = logs.map(l => `
+          <div class="log-item">
+            <div>
+              <strong>${l.nama}</strong> <span class="muted">(${l.kelas})</span>
+              <span class="badge badge-${l.status}">${l.status}</span>
+              <div class="muted">${l.tipe === 'Harian' ? 'Full Harian' : 'Sesi: ' + l.sesiKe}</div>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn-sm" onclick='openEditModal(${JSON.stringify(l)})'>Edit</button>
+              <button type="button" class="btn-sm btn-danger" onclick="deleteLog('${l.id}')">Hapus</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        box.innerHTML = '<span class="muted">Gagal memuat riwayat.</span>';
+      }
+    }
+
+    function openEditModal(log) {
+      const maxSesi = (settingSesi[log.jenjang] && settingSesi[log.jenjang].maxSesi) || 8;
+      document.getElementById('editId').value = log.id;
+      document.getElementById('editMaxSesi').value = maxSesi;
+      document.getElementById('editInfo').textContent = `${log.nama} • ${log.tanggal} (${log.jenjang} - ${log.kelas})`;
+      document.getElementById('editStatus').value = log.status;
+      document.getElementById('editTipe').value = log.tipe;
+
+      renderEditSesi(log.sesiKe === 'ALL' ? [] : log.sesiKe.split(',').map(Number));
+      document.getElementById('editModal').style.display = 'flex';
+    }
+
+    function renderEditSesi(activeArr = []) {
+      const tipe = document.getElementById('editTipe').value;
+      const wrap = document.getElementById('editSesiWrap');
+      wrap.style.display = tipe === 'Sesi' ? 'block' : 'none';
+      if (tipe !== 'Sesi') return;
+
+      const maxSesi = Number(document.getElementById('editMaxSesi').value || 8);
+      const grid = document.getElementById('editSesiGrid');
+      grid.innerHTML = '';
+      for (let i = 1; i <= maxSesi; i++) {
+        const isAct = activeArr.includes(i);
+        grid.innerHTML += `<button type="button" class="sesi-chip edit-chip ${isAct ? 'active' : ''}" data-sesi="${i}" onclick="this.classList.toggle('active')">Sesi ${i}</button>`;
+      }
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').style.display = 'none';
+    }
+
+    async function saveEdit() {
+      const id = document.getElementById('editId').value;
+      const status = document.getElementById('editStatus').value;
+      const tipe = document.getElementById('editTipe').value;
+      const sesiList = Array.from(document.querySelectorAll('.edit-chip.active')).map(el => Number(el.dataset.sesi));
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'update', data: { id, status, tipe, sesiList } })
+        });
+        const json = await res.json();
+        showToast(json.message || 'Diperbarui');
+        closeEditModal();
+        await loadLogsByDate();
+        if (activeKelas) await loadRekap();
+      } catch (e) {
+        showToast('Gagal memperbarui data.');
+      }
+    }
+
+    async function deleteLog(id) {
+      if (!confirm('Hapus catatan absensi ini?')) return;
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id })
+        });
+        const json = await res.json();
+        showToast(json.message || 'Dihapus');
+        await loadLogsByDate();
+        if (activeKelas) await loadRekap();
+      } catch (e) {
+        showToast('Gagal menghapus data.');
+      }
+    }
+
+    function renderKelasBar() {
+      const bar = document.getElementById('kelasBar');
+      bar.innerHTML = kelasList.map(k => `
+        <button type="button" class="kelas-btn ${k === activeKelas ? 'active' : ''}" onclick="selectKelas('${k}')">${k}</button>
+      `).join('');
+    }
+
+    async function selectKelas(kelas) {
+      activeKelas = kelas;
+      renderKelasBar();
+      await loadRekap();
+    }
+
+    function setRekapTab(tab) {
+      rekapTab = tab;
+      document.getElementById('tabHarian').classList.toggle('active', tab === 'Harian');
+      document.getElementById('tabSesi').classList.toggle('active', tab === 'Sesi');
+      renderRekapTable();
+    }
+
+    async function loadRekap() {
+      if (!activeKelas) return;
+      const bulan = document.getElementById('bulanRekap').value;
+      const tbody = document.getElementById('rekapBody');
+      tbody.innerHTML = '<tr><td colspan="6" class="muted">Memuat rekap...</td></tr>';
+
+      try {
+        const res = await fetch(`${API_URL}?action=rekap&kelas=${encodeURIComponent(activeKelas)}&bulan=${encodeURIComponent(bulan)}`);
+        const json = await res.json();
+        rekapData = json.data || [];
+        renderRekapTable();
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">Gagal memuat rekap.</td></tr>';
+      }
+    }
+
+    function renderRekapTable() {
+      const tbody = document.getElementById('rekapBody');
+      if (!rekapData.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">Tidak ada data santri di kelas ini.</td></tr>';
+        return;
+      }
+
+      const key = rekapTab === 'Harian' ? 'harian' : 'sesi';
+      tbody.innerHTML = rekapData.map(r => `
+        <tr>
+          <td><strong>${r.nama}</strong> <span class="muted">(${r.nis})</span></td>
+          <td>${r.jenjang}</td>
+          <td class="num">${r[key].S}</td>
+          <td class="num">${r[key].I}</td>
+          <td class="num">${r[key].A}</td>
+          <td class="num"><strong>${r[key].total}</strong></td>
+        </tr>
+      `).join('');
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
