@@ -50,7 +50,6 @@
     input[readonly] { background: #f9fafb; color: #374151; }
     .field { margin-bottom: 12px; position: relative; }
 
-    /* Searchable dropdown */
     .dropdown-list {
       position: absolute;
       top: 100%; left: 0; right: 0;
@@ -73,7 +72,6 @@
     }
     .dropdown-item:hover { background: #f0fdfa; }
 
-    /* Mode & Sesi */
     .mode-row { display: flex; gap: 8px; margin-bottom: 10px; }
     .mode-btn {
       flex: 1;
@@ -116,7 +114,6 @@
       border-color: #0f766e;
     }
 
-    /* Status SIA */
     .status-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .status-btn { font-weight: 700; cursor: pointer; border: 2px solid transparent; }
     .status-btn[data-s="S"] { background: var(--s); color: var(--s-text); }
@@ -133,7 +130,6 @@
     }
     .btn-primary:hover { background: var(--primary-dark); }
 
-    /* Kelas buttons */
     .kelas-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .kelas-btn {
       width: auto;
@@ -190,7 +186,6 @@
       font-size: .88rem; z-index: 99; display: none;
     }
 
-    /* Modal Edit */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,.45);
       display: none; align-items: center; justify-content: center; padding: 14px; z-index: 60;
@@ -207,7 +202,6 @@
       <div class="muted">Input hanya untuk santri Sakit (S), Izin (I), atau Alpa (A) • Database Google Sheets</div>
     </div>
 
-    <!-- FORM INPUT -->
     <div class="card">
       <h2>Form Input</h2>
       <div class="field">
@@ -259,7 +253,6 @@
       <button type="button" class="btn-primary" id="btnSimpan" onclick="submitAbsensi()">Simpan Absensi</button>
     </div>
 
-    <!-- RIWAYAT TANGGAL TERPILIH -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <h2 style="margin:0;">Riwayat Input Tanggal Ini</h2>
@@ -268,7 +261,6 @@
       <div id="logList" class="muted">Memuat riwayat...</div>
     </div>
 
-    <!-- REKAP KELAS -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
         <h2 style="margin:0;">Rekap Bulanan per Kelas</h2>
@@ -302,7 +294,6 @@
     </div>
   </div>
 
-  <!-- MODAL EDIT -->
   <div id="editModal" class="modal-backdrop">
     <div class="modal">
       <h2>Edit Data Absensi</h2>
@@ -345,6 +336,8 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbz6HtTs4gTnsIXW5fJOg5M06GRGJ8tLpfRru4MzNK2uBZO-rlm2NiAl7zACz3kTU75u/exec';
 
     let santriList = [];
+    let santriByNis = {};
+    let logsById = {};
     let kelasList = [];
     let settingSesi = {
       Dini: { maxSesi: 4, defaultTipe: 'Harian' },
@@ -361,6 +354,15 @@
     let rekapTab = 'Harian';
     let rekapData = [];
 
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -370,8 +372,7 @@
     }
 
     function todayISO() {
-      const d = new Date();
-      return d.toISOString().slice(0, 10);
+      return new Date().toISOString().slice(0, 10);
     }
 
     function currentMonthISO() {
@@ -390,6 +391,8 @@
         const json = await res.json();
         if (json.status === 'ok') {
           santriList = json.santri || [];
+          santriByNis = {};
+          santriList.forEach(s => { santriByNis[String(s.nis)] = s; });
           kelasList = json.kelasList || [];
           if (json.settingSesi) settingSesi = json.settingSesi;
           renderKelasBar();
@@ -414,7 +417,7 @@
         if (!q) { list.style.display = 'none'; return; }
 
         const matches = santriList
-          .filter(s => s.nama.toLowerCase().includes(q) || s.nis.toLowerCase().includes(q))
+          .filter(s => s.nama.toLowerCase().includes(q) || String(s.nis).toLowerCase().includes(q))
           .slice(0, 20);
 
         if (!matches.length) {
@@ -424,11 +427,16 @@
         }
 
         list.innerHTML = matches.map(s => `
-          <div class="dropdown-item" onclick='selectSantri(${JSON.stringify(s)})'>
-            <span><strong>${s.nama}</strong> <span class="muted">(${s.nis})</span></span>
-            <span class="muted">${s.jenjang} - ${s.kelas}</span>
+          <div class="dropdown-item" data-nis="${escapeHtml(s.nis)}">
+            <span><strong>${escapeHtml(s.nama)}</strong> <span class="muted">(${escapeHtml(s.nis)})</span></span>
+            <span class="muted">${escapeHtml(s.jenjang)} - ${escapeHtml(s.kelas)}</span>
           </div>
         `).join('');
+
+        list.querySelectorAll('.dropdown-item[data-nis]').forEach(el => {
+          el.addEventListener('click', () => selectSantriByNis(el.dataset.nis));
+        });
+
         list.style.display = 'block';
       });
 
@@ -437,7 +445,9 @@
       });
     }
 
-    function selectSantri(s) {
+    function selectSantriByNis(nis) {
+      const s = santriByNis[String(nis)];
+      if (!s) return;
       selectedSantri = s;
       document.getElementById('namaSearch').value = s.nama;
       document.getElementById('jenjang').value = s.jenjang;
@@ -555,6 +565,8 @@
         const res = await fetch(`${API_URL}?action=logs&tanggal=${encodeURIComponent(tanggal)}`);
         const json = await res.json();
         const logs = json.logs || [];
+        logsById = {};
+        logs.forEach(l => { logsById[String(l.id)] = l; });
 
         if (!logs.length) {
           box.innerHTML = '<span class="muted">Belum ada catatan ketidakhadiran pada tanggal ini.</span>';
@@ -564,22 +576,31 @@
         box.innerHTML = logs.map(l => `
           <div class="log-item">
             <div>
-              <strong>${l.nama}</strong> <span class="muted">(${l.kelas})</span>
-              <span class="badge badge-${l.status}">${l.status}</span>
-              <div class="muted">${l.tipe === 'Harian' ? 'Full Harian' : 'Sesi: ' + l.sesiKe}</div>
+              <strong>${escapeHtml(l.nama)}</strong> <span class="muted">(${escapeHtml(l.kelas)})</span>
+              <span class="badge badge-${escapeHtml(l.status)}">${escapeHtml(l.status)}</span>
+              <div class="muted">${l.tipe === 'Harian' ? 'Full Harian' : 'Sesi: ' + escapeHtml(l.sesiKe)}</div>
             </div>
             <div class="actions">
-              <button type="button" class="btn-sm" onclick='openEditModal(${JSON.stringify(l)})'>Edit</button>
-              <button type="button" class="btn-sm btn-danger" onclick="deleteLog('${l.id}')">Hapus</button>
+              <button type="button" class="btn-sm btn-edit" data-id="${escapeHtml(l.id)}">Edit</button>
+              <button type="button" class="btn-sm btn-danger btn-del" data-id="${escapeHtml(l.id)}">Hapus</button>
             </div>
           </div>
         `).join('');
+
+        box.querySelectorAll('.btn-edit').forEach(btn => {
+          btn.addEventListener('click', () => openEditModalById(btn.dataset.id));
+        });
+        box.querySelectorAll('.btn-del').forEach(btn => {
+          btn.addEventListener('click', () => deleteLog(btn.dataset.id));
+        });
       } catch (e) {
         box.innerHTML = '<span class="muted">Gagal memuat riwayat.</span>';
       }
     }
 
-    function openEditModal(log) {
+    function openEditModalById(id) {
+      const log = logsById[String(id)];
+      if (!log) return;
       const maxSesi = (settingSesi[log.jenjang] && settingSesi[log.jenjang].maxSesi) || 8;
       document.getElementById('editId').value = log.id;
       document.getElementById('editMaxSesi').value = maxSesi;
@@ -652,8 +673,12 @@
     function renderKelasBar() {
       const bar = document.getElementById('kelasBar');
       bar.innerHTML = kelasList.map(k => `
-        <button type="button" class="kelas-btn ${k === activeKelas ? 'active' : ''}" onclick="selectKelas('${k}')">${k}</button>
+        <button type="button" class="kelas-btn ${k === activeKelas ? 'active' : ''}" data-kelas="${escapeHtml(k)}">${escapeHtml(k)}</button>
       `).join('');
+
+      bar.querySelectorAll('.kelas-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectKelas(btn.dataset.kelas));
+      });
     }
 
     async function selectKelas(kelas) {
@@ -695,8 +720,8 @@
       const key = rekapTab === 'Harian' ? 'harian' : 'sesi';
       tbody.innerHTML = rekapData.map(r => `
         <tr>
-          <td><strong>${r.nama}</strong> <span class="muted">(${r.nis})</span></td>
-          <td>${r.jenjang}</td>
+          <td><strong>${escapeHtml(r.nama)}</strong> <span class="muted">(${escapeHtml(r.nis)})</span></td>
+          <td>${escapeHtml(r.jenjang)}</td>
           <td class="num">${r[key].S}</td>
           <td class="num">${r[key].I}</td>
           <td class="num">${r[key].A}</td>
